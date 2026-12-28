@@ -32,16 +32,16 @@ def load_analytics():
         SELECT COUNT(*) AS total_trips,
                ROUND(AVG(fare_amount), 2) AS avg_fare,
                ROUND(AVG(trip_distance), 2) AS avg_distance,
-               ROUND(AVG(tip_amount), 2) AS avg_tip
+               ROUND(AVG(fare_amount / NULLIF(trip_distance, 0)), 2) AS avg_fare_per_mile
         FROM {TABLE}
-        WHERE pickup_datetime >= (SELECT date_sub(MAX(pickup_datetime), 365) FROM {TABLE})
+        WHERE tpep_pickup_datetime >= (SELECT date_sub(MAX(tpep_pickup_datetime), 365) FROM {TABLE})
     """).toPandas()
     monthly = spark.sql(f"""
-        SELECT date_trunc('month', pickup_datetime) AS month,
+        SELECT date_trunc('month', tpep_pickup_datetime) AS month,
                COUNT(*) AS trips,
                ROUND(AVG(fare_amount), 2) AS avg_fare
         FROM {TABLE}
-        WHERE pickup_datetime >= (SELECT date_sub(MAX(pickup_datetime), 365) FROM {TABLE})
+        WHERE tpep_pickup_datetime >= (SELECT date_sub(MAX(tpep_pickup_datetime), 365) FROM {TABLE})
         GROUP BY 1
         ORDER BY 1
     """).toPandas()
@@ -50,7 +50,7 @@ def load_analytics():
                COUNT(*) AS trips,
                ROUND(AVG(fare_amount), 2) AS avg_fare
         FROM {TABLE}
-        WHERE pickup_datetime >= (SELECT date_sub(MAX(pickup_datetime), 90) FROM {TABLE})
+        WHERE tpep_pickup_datetime >= (SELECT date_sub(MAX(tpep_pickup_datetime), 90) FROM {TABLE})
           AND pickup_zip IS NOT NULL
         GROUP BY pickup_zip
         ORDER BY trips DESC
@@ -59,7 +59,7 @@ def load_analytics():
     distance_fare = spark.sql(f"""
         SELECT trip_distance, fare_amount
         FROM {TABLE}
-        WHERE pickup_datetime >= (SELECT date_sub(MAX(pickup_datetime), 30) FROM {TABLE})
+        WHERE tpep_pickup_datetime >= (SELECT date_sub(MAX(tpep_pickup_datetime), 30) FROM {TABLE})
           AND trip_distance BETWEEN 0 AND 30
           AND fare_amount BETWEEN 0 AND 200
         LIMIT 5000
@@ -76,7 +76,7 @@ c1, c2, c3, c4 = st.columns(4)
 c1.metric("Total trips (last 12 mo)", f"{int(k.total_trips):,}")
 c2.metric("Avg fare ($)", f"{k.avg_fare:.2f}")
 c3.metric("Avg distance (mi)", f"{k.avg_distance:.2f}")
-c4.metric("Avg tip ($)", f"{k.avg_tip:.2f}")
+c4.metric("Avg fare per mile ($)", f"{k.avg_fare_per_mile:.2f}")
 
 st.subheader("Trips and avg fare by month")
 monthly["month"] = pd.to_datetime(monthly["month"])
