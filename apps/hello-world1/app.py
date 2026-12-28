@@ -22,7 +22,7 @@ TABLE = "samples.nyctaxi.trips"
 
 @st.cache_resource
 def get_spark():
-    return DatabricksSession.builder.getOrCreate()
+    return DatabricksSession.builder.serverless(True).getOrCreate()
 
 
 @st.cache_data(ttl=600)
